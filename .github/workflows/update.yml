@@ -1,0 +1,42 @@
+name: Update VPN Gate JP-KR pool
+
+on:
+  schedule:
+    # Every 3 days (day-of-month */3), 02:17 UTC = 10:17 Asia/Shanghai
+    - cron: "17 2 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-vpngate
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # If generation fails, this step fails, nothing is committed,
+      # and the previous YAML files stay in place.
+      - name: Generate JP+KR pool
+        run: python3 scripts/update.py
+
+      - name: Commit if changed
+        run: |
+          rm -rf vpngate-auto-sub vpngate.csv vpngate-jp-kr.yaml.new
+          if git diff --quiet -- vpngate-jp-kr.yaml vpngate-jp-kr-provider.yaml; then
+            echo "No changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vpngate-jp-kr.yaml vpngate-jp-kr-provider.yaml
+          git commit -m "Update VPN Gate JP-KR pool"
+          git push
